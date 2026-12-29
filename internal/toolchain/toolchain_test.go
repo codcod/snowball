@@ -243,6 +243,44 @@ func TestDoctorPartialToolchain(t *testing.T) {
 	}
 }
 
+// TestDoctorReportsUnusableGems covers a Ruby upgrade: every executable still
+// resolves, but the gem set no longer loads.
+func TestDoctorReportsUnusableGems(t *testing.T) {
+	bin := isolatedPath(t)
+	for _, tool := range Required {
+		shimBin(t, bin, tool.Bin, "echo 1.0.0")
+	}
+	shimBin(t, bin, "bundle", `[ "$1" != check ]`)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, "cache"))
+	t.Setenv("BUNDLE_GEMFILE", "")
+
+	if _, ok := Doctor(); !ok {
+		t.Error("Doctor failed on the gem set before setup ever wrote a Gemfile")
+	}
+
+	dir, err := cacheDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "Gemfile"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	reports, ok := Doctor()
+	if ok {
+		t.Fatal("Doctor reported ok although `bundle check` fails")
+	}
+	if last := reports[len(reports)-1]; last.Found || last.Tool.Name != toolGems.Name {
+		t.Errorf("last report = %+v, want the gem set as missing", last)
+	}
+
+	t.Setenv("BUNDLE_GEMFILE", "/elsewhere/Gemfile")
+	if _, ok := Doctor(); !ok {
+		t.Error("Doctor checked snowball's gem set although BUNDLE_GEMFILE overrides it")
+	}
+}
+
 func TestPrintReport(t *testing.T) {
 	reports := []Report{
 		{Tool: Tool{Name: "Ruby", Bin: "ruby", Hint: "brew install ruby"}, Found: true, Version: "ruby 3.4.1"},
@@ -412,6 +450,29 @@ func TestSetupFailsWhenBundleInstallFails(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "bundle install") {
 		t.Errorf("error = %q, want it to name the failing step", err)
+	}
+}
+
+// TestSetupRecoversFromAStaleLockfile: a lockfile resolved under an older Ruby
+// makes `bundle install` fail until it is dropped.
+func TestSetupRecoversFromAStaleLockfile(t *testing.T) {
+	bin := isolatedPath(t)
+	shimSetupPrereqs(t, bin)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, "cache"))
+	shimBin(t, bin, "bundle", `[ "$1" != install ] || [ ! -e Gemfile.lock ]`)
+	shimBin(t, bin, "npm", "exit 0")
+
+	dir, err := cacheDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "Gemfile.lock"), []byte("stale"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := captureStdoutErr(t, Setup); err != nil {
+		t.Fatalf("Setup did not recover from a stale lockfile: %v", err)
 	}
 }
 
