@@ -56,6 +56,10 @@ var Required = []Tool{toolRuby, toolBundler, toolNode, toolMermaid}
 // render fine.
 var SetupNeeds = []Tool{toolRuby, toolGem, toolNode, toolNpm}
 
+// toolGems is not an executable, so it is not in Required: Doctor reports it
+// only when gemsUsable says the installed gem set will not load.
+var toolGems = Tool{Name: "gem set", Hint: "missing or built for another Ruby; `snowball setup`", Provider: Snowball}
+
 // Report is the result of a single tool probe.
 type Report struct {
 	Tool    Tool
@@ -76,7 +80,33 @@ func Doctor() (reports []Report, ok bool) {
 		}
 		reports = append(reports, r)
 	}
+	if !gemsUsable() {
+		ok = false
+		reports = append(reports, Report{Tool: toolGems})
+	}
 	return reports, ok
+}
+
+// gemsUsable reports whether snowball's gem set loads under the current Ruby;
+// upgrading Ruby strands gems with native extensions. It is true when there is
+// nothing of snowball's to check: no bundler (reported on its own), a
+// caller-supplied BUNDLE_GEMFILE, or a setup that never wrote the Gemfile.
+func gemsUsable() bool {
+	bundle, err := LookPath("bundle")
+	if err != nil || os.Getenv("BUNDLE_GEMFILE") != "" {
+		return true
+	}
+	dir, err := cacheDir()
+	if err != nil {
+		return true
+	}
+	if _, err := os.Stat(filepath.Join(dir, "Gemfile")); err != nil {
+		return true
+	}
+	cmd := exec.Command(bundle, "check")
+	cmd.Dir = dir
+	cmd.Env = setupEnv(filepath.Join(dir, "gems"))
+	return cmd.Run() == nil
 }
 
 // PrintReport writes a human-readable doctor summary to w.
@@ -207,7 +237,14 @@ func Setup() error {
 	}
 
 	env := setupEnv(gemHome)
-	if err := runEnv(dir, env, bundle, "install"); err != nil {
+	err = runEnv(dir, env, bundle, "install")
+	// A lockfile from an older Ruby can pin precompiled gems that reject the
+	// current one, and `bundle update` fails on it too: resolve afresh, once.
+	if err != nil && os.Remove(filepath.Join(dir, "Gemfile.lock")) == nil {
+		fmt.Println("snowball: retrying without the old Gemfile.lock")
+		err = runEnv(dir, env, bundle, "install")
+	}
+	if err != nil {
 		return fmt.Errorf("bundle install: %w", err)
 	}
 	// Add the linux platform so a Gemfile.lock generated on macOS still resolves

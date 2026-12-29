@@ -8,6 +8,14 @@ While the version is below `1.0.0`, breaking changes may land in a minor release
 
 ## [Unreleased]
 
+### Fixed
+
+- **Upgrading Ruby broke rendering, and `snowball setup` could not repair it.** The
+  cached `Gemfile.lock` could pin precompiled gems (nokogiri, ffi) that reject the new
+  Ruby, so `bundle install` failed; `setup` now drops the stale lockfile and resolves
+  again. `snowball doctor`, and the check before every render, now also verify that the
+  gem set loads under the current Ruby instead of reporting `toolchain ok`.
+
 ## [0.4.0] - 2026-08-31
 
 ### Changed
