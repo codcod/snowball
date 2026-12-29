@@ -21,7 +21,8 @@ func shimBin(t *testing.T, dir, name, body string) string {
 }
 
 // isolatedPath replaces PATH with an empty temp dir for the duration of the
-// test and returns it, so lookups only see shims the test installs.
+// test and returns it, so lookups only see shims the test installs. HOME and
+// XDG_CACHE_HOME move too: LookPath also searches the user's snowball cache.
 func isolatedPath(t *testing.T) string {
 	t.Helper()
 	if runtime.GOOS == "windows" {
@@ -29,6 +30,8 @@ func isolatedPath(t *testing.T) string {
 	}
 	bin := t.TempDir()
 	t.Setenv("PATH", bin)
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	return bin
 }
 
