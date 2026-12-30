@@ -6,6 +6,7 @@
 package toolchain
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"os"
@@ -45,7 +46,7 @@ var (
 	toolRuby    = Tool{"Ruby", "ruby", []string{"--version"}, "install ruby >= 3 (brew install ruby, or apt install ruby-dev)", Environment}
 	toolBundler = Tool{"Bundler", "bundle", []string{"--version"}, "`snowball setup`", Snowball}
 	toolNode    = Tool{"Node.js", "node", []string{"--version"}, "install node >= " + minNode + " (brew install node, or see the user manual for Debian/Ubuntu)", Environment}
-	toolMermaid = Tool{"mermaid-cli", "mmdc", []string{"--version"}, "`snowball setup` (npm i -g @mermaid-js/mermaid-cli)", Snowball}
+	toolMermaid = Tool{"mermaid-cli", "mmdc", []string{"--version"}, "`snowball setup` (npm i -g --allow-scripts=puppeteer @mermaid-js/mermaid-cli)", Snowball}
 	toolGem     = Tool{"RubyGems", "gem", []string{"--version"}, "ships with ruby >= 3 (brew install ruby, or apt install ruby-dev)", Environment}
 	toolNpm     = Tool{"npm", "npm", []string{"--version"}, "comes with Homebrew's node (brew install node); apt install npm on Debian/Ubuntu", Environment}
 )
@@ -147,15 +148,22 @@ func PrintReport(w io.Writer, reports []Report) {
 	}
 }
 
+// probeVersion returns the first line a tool prints about its version. stderr
+// counts only when stdout is blank: Node prints warnings there.
 func probeVersion(path string, args []string) string {
-	out, err := exec.Command(path, args...).CombinedOutput()
-	if err != nil {
+	var stdout, stderr bytes.Buffer
+	cmd := exec.Command(path, args...)
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
 		return "?"
 	}
 	// Trim, split, trim again. The leading trim discards blank lines before the
 	// version; the trailing one reaches whitespace at the end of the first line,
 	// which trimming the whole output cannot ("v1.0  \nmore" -> "v1.0").
-	line := strings.TrimSpace(string(out))
+	line := strings.TrimSpace(stdout.String())
+	if line == "" {
+		line = strings.TrimSpace(stderr.String())
+	}
 	if i := strings.IndexByte(line, '\n'); i >= 0 {
 		line = line[:i]
 	}
@@ -279,7 +287,8 @@ func Setup() error {
 	_ = runEnv(dir, env, bundle, "lock", "--add-platform", "x86_64-linux")
 
 	fmt.Println("snowball: installing mermaid-cli")
-	if err := run(dir, "npm", "install", "-g", "@mermaid-js/mermaid-cli"); err != nil {
+	// npm 12 blocks install scripts by default, and Puppeteer's downloads Chrome.
+	if err := run(dir, "npm", "install", "-g", "--allow-scripts=puppeteer", "@mermaid-js/mermaid-cli"); err != nil {
 		return fmt.Errorf("npm install mermaid-cli: mermaid-cli failed to install — check your "+
 			"network/proxy, CA trust configuration and npm's global directory (see Install in "+
 			"the user manual), then `snowball doctor`: %w", err)

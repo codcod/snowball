@@ -151,6 +151,13 @@ func TestProbeVersion(t *testing.T) {
 		}
 	})
 
+	t.Run("ignores a warning on stderr", func(t *testing.T) {
+		p := shimBin(t, bin, "warns", "echo '(node:1) Warning: experimental' >&2; echo '12.2.0'")
+		if got := probeVersion(p, []string{"--version"}); got != "12.2.0" {
+			t.Errorf("probeVersion = %q, want 12.2.0", got)
+		}
+	})
+
 	t.Run("passes the version args through", func(t *testing.T) {
 		p := shimBin(t, bin, "echoargs", `echo "$@"`)
 		if got := probeVersion(p, []string{"-v", "--long"}); got != "-v --long" {
@@ -452,7 +459,7 @@ func TestSetupWritesGemfileAndRunsInstallers(t *testing.T) {
 	for _, want := range []string{
 		"bundle install",
 		"bundle lock --add-platform x86_64-linux",
-		"npm install -g @mermaid-js/mermaid-cli",
+		"npm install -g --allow-scripts=puppeteer @mermaid-js/mermaid-cli",
 	} {
 		if !strings.Contains(calls, want) {
 			t.Errorf("Setup did not run %q\ngot:\n%s", want, calls)

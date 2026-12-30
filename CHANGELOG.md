@@ -23,6 +23,10 @@ While the version is below `1.0.0`, breaking changes may land in a minor release
 - The user manual said `setup` puts the whole toolchain into snowball's own cache, and that
   it checks for the libraries Chrome needs. It does neither.
 - The README's `brew trust` command named the wrong formula.
+- `snowball setup` finished without installing Chrome when npm was version 12, which blocks
+  packages' install scripts by default, so `check` and `build` failed with "Could not find
+  chrome-headless-shell". If you hit this, upgrade and run `snowball setup` again.
+- `snowball doctor` could show a warning from Node.js in place of a tool's version.
 
 ## [0.4.2] - 2026-12-30
 
