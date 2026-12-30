@@ -45,10 +45,10 @@ const minNode = "22.13"
 var (
 	toolRuby    = Tool{"Ruby", "ruby", []string{"--version"}, "install ruby >= 3 (brew install ruby, or apt install ruby-dev)", Environment}
 	toolBundler = Tool{"Bundler", "bundle", []string{"--version"}, "`snowball setup`", Snowball}
-	toolNode    = Tool{"Node.js", "node", []string{"--version"}, "install node >= " + minNode + " (brew install node, or see the user manual for Debian/Ubuntu)", Environment}
+	toolNode    = Tool{"Node.js", "node", []string{"--version"}, "install node >= " + minNode + " (brew install node, or NodeSource on Debian/Ubuntu: see Install in the user manual)", Environment}
 	toolMermaid = Tool{"mermaid-cli", "mmdc", []string{"--version"}, "`snowball setup` (npm i -g --allow-scripts=puppeteer @mermaid-js/mermaid-cli)", Snowball}
 	toolGem     = Tool{"RubyGems", "gem", []string{"--version"}, "ships with ruby >= 3 (brew install ruby, or apt install ruby-dev)", Environment}
-	toolNpm     = Tool{"npm", "npm", []string{"--version"}, "comes with Homebrew's node (brew install node); apt install npm on Debian/Ubuntu", Environment}
+	toolNpm     = Tool{"npm", "npm", []string{"--version"}, "comes with node from Homebrew or NodeSource; with Debian/Ubuntu's own node, apt install npm", Environment}
 )
 
 // Required is the toolchain snowball needs on PATH to render. It decides
