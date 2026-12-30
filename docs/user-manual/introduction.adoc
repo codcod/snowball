@@ -55,6 +55,35 @@ Install the binary with Homebrew:
 brew install codcod/tap/snowball
 ----
 
+On Debian or Ubuntu, add the Cloudsmith apt repository `codcod/snowball` once.
+Every final release (not prereleases) is published there, so `apt upgrade`
+picks up each new version:
+
+[source,sh]
+----
+curl -1sLf 'https://dl.cloudsmith.io/public/codcod/snowball/setup.deb.sh' | sudo -E bash
+sudo apt install snowball
+----
+
+The package recommends `ruby-dev` and `build-essential`, which `setup` needs to
+build native gems, and `nodejs` 22 or later. apt installs them by default, but
+skips Node.js when your distribution's version is older, as on Ubuntu 24.04 and
+Debian 13. In that case install Node.js 22 or later yourself, for example from
+https://github.com/nodesource/distributions[NodeSource]. `npm` is needed too;
+the distribution's own Node.js keeps it in a separate `npm` package.
+
+`setup` installs `mermaid-cli` with `npm install -g`. On Linux the global npm
+directory usually belongs to root, so point npm at one you own first:
+
+[source,sh]
+----
+npm config set prefix ~/.local
+export PATH="$HOME/.local/bin:$PATH"   # add this to your shell profile too
+----
+
+Skip this step if you installed Node.js with a version manager such as nvm. Its
+global directory is already yours, and nvm does not work with a custom prefix.
+
 Then install the pinned rendering toolchain:
 
 [source,sh]

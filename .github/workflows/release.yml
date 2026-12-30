@@ -39,3 +39,43 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+
+      # Push the goreleaser-built .deb files to the Cloudsmith apt repository. Runs last and
+      # soft-fails, so the GitHub release and the Homebrew formula always stand. --republish
+      # replaces a version that is already there, so a re-run for the newest tag can push again.
+      # For an older tag, see RELEASING.md's "Debian/Ubuntu packages" section.
+      - name: Publish .deb to Cloudsmith
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          CLOUDSMITH_API_KEY: ${{ secrets.CLOUDSMITH_API_KEY }}
+          CLOUDSMITH_REPO: codcod/snowball
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          shopt -s nullglob
+          warn() {
+            echo "::warning::$1"
+            echo "⚠️ $1 (soft-fail: this does not block the release)" >> "$GITHUB_STEP_SUMMARY"
+          }
+          skip() {
+            warn "No .deb published to Cloudsmith for $TAG: $1"
+            exit 0
+          }
+          [ -n "$CLOUDSMITH_API_KEY" ] || skip "CLOUDSMITH_API_KEY is not set"
+          # One any-distro/any-version channel: a prerelease pushed there would reach every
+          # apt upgrade, so only final releases go out.
+          case "$TAG" in *-*) skip "$TAG is a prerelease" ;; esac
+          debs=(dist/*.deb)
+          [ ${#debs[@]} -gt 0 ] || skip "goreleaser produced no dist/*.deb"
+          env -u CLOUDSMITH_API_KEY pipx install cloudsmith-cli==1.30.0 \
+            || skip "installing cloudsmith-cli failed"
+          # Try every package, so one failed push never strands the other architecture on an
+          # older version. The CLI waits for Cloudsmith to process the upload, with no limit of
+          # its own; without `timeout` a stuck package would hang the whole release job.
+          failed=()
+          for f in "${debs[@]}"; do
+            timeout 300 cloudsmith push deb "$CLOUDSMITH_REPO/any-distro/any-version" "$f" --republish \
+              || failed+=("$(basename "$f")")
+          done
+          [ ${#failed[@]} -eq 0 ] \
+            || warn "Cloudsmith publish incomplete for $TAG: failed to push ${failed[*]}"

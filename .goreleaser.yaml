@@ -30,6 +30,27 @@ archives:
       - CHANGELOG.md
       - LICENSE*
 
+# Debian/Ubuntu packages, attached to the release as extra assets and pushed to the Cloudsmith
+# apt repository by release.yml. The brews pipe consumes archives only, so it ignores them.
+nfpms:
+  - id: snowball-deb
+    package_name: snowball
+    ids: [snowball]
+    formats: [deb]
+    vendor: codcod
+    homepage: https://github.com/codcod/snowball
+    maintainer: codcod <nikos@linux.com>
+    description: Render AsciiDoc books to PDF/EPUB via the native asciidoctor toolchain
+    license: MIT
+    bindir: /usr/bin
+    file_name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Arch }}"
+    # Not `dependencies`: most current Debian/Ubuntu releases ship a Node older than 22, and a
+    # hard dependency would make the package uninstallable there (or next to rbenv/nvm).
+    recommends:
+      - ruby-dev         # brings ruby; with a compiler, builds the native gems `setup` installs
+      - build-essential
+      - nodejs (>= 22)
+
 checksum:
   name_template: checksums.txt
 

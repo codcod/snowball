@@ -11,6 +11,16 @@ brew trust --formula codcod/tap/morty
 brew install codcod/tap/snowball
 ```
 
+On Debian or Ubuntu, with `apt`:
+
+```sh
+curl -1sLf 'https://dl.cloudsmith.io/public/codcod/snowball/setup.deb.sh' | sudo -E bash
+sudo apt install snowball
+```
+
+Rendering also needs Node.js 22 or later, which many releases do not ship. See the
+[user manual](docs/user-manual/introduction.adoc#install).
+
 ## Initialize
 
 New repo, no docs yet:
