@@ -23,10 +23,11 @@ main commands are:
   unless you pass `--no-release-workflow`; nothing is auto-detected.
 * `snowball init` — write a starter `snowball.yaml` only, for a repo whose
   docs tree already exists.
-* `snowball setup` — install the pinned toolchain (asciidoctor gems via
-  bundler, `mermaid-cli`, Puppeteer's Chrome) into snowball's own cache, no
-  `sudo` required.
-* `snowball doctor` — verify the toolchain is present.
+* `snowball setup` — install the rendering toolchain: the pinned asciidoctor
+  gems (via bundler, into snowball's own cache), `mermaid-cli` and Puppeteer's
+  Chrome.
+* `snowball doctor` — verify the toolchain is present, and warn about a
+  Node.js older than `mermaid-cli` supports.
 * `snowball build` — render the configured books to PDF and/or EPUB.
 * `snowball watch` — re-render a book whenever its source tree changes.
 * `snowball check` — render every book master and discard the output, to
@@ -55,9 +56,34 @@ Install the binary with Homebrew:
 brew install codcod/tap/snowball
 ----
 
-On Debian or Ubuntu, add the Cloudsmith apt repository `codcod/snowball` once.
-Every final release (not prereleases) is published there, so `apt upgrade`
-picks up each new version:
+On Debian or Ubuntu, check your distribution's Node.js first. `mermaid-cli`
+supports version 22.13 or later, and yours may be older:
+
+* Node.js 18 and 20 (Ubuntu 24.04, Debian 12 and 13) work today, but
+  `snowball doctor` warns about them.
+* Node.js 12 (Ubuntu 22.04) is too old.
+
+For a supported version, add the
+https://github.com/nodesource/distributions[NodeSource] apt repository *before*
+you install snowball. apt then takes Node.js from there. If Node.js or snowball is
+already installed, also run `sudo apt install nodejs`. On Ubuntu 22.04 that can
+fail with `trying to overwrite`; if it does, remove the distribution's Node.js
+headers and try again:
+
+[source,sh]
+----
+sudo apt remove libnode-dev
+sudo apt install nodejs
+----
+
+If your system has pending updates, run `sudo apt upgrade` now; otherwise apt may
+skip some of the packages snowball recommends. If you manage Ruby and Node.js
+yourself, for example with rbenv or nvm, add `--no-install-recommends` to the
+`apt install` command below to keep apt's copies out.
+
+Then add the Cloudsmith apt repository `codcod/snowball` once and install
+snowball. Every final release (not prereleases) is published there, so
+`apt upgrade` picks up each new version:
 
 [source,sh]
 ----
@@ -65,12 +91,17 @@ curl -1sLf 'https://dl.cloudsmith.io/public/codcod/snowball/setup.deb.sh' | sudo
 sudo apt install snowball
 ----
 
-The package recommends `ruby-dev` and `build-essential`, which `setup` needs to
-build native gems, and `nodejs` 22 or later. apt installs them by default, but
-skips Node.js when your distribution's version is older, as on Ubuntu 24.04 and
-Debian 13. In that case install Node.js 22 or later yourself, for example from
-https://github.com/nodesource/distributions[NodeSource]. `npm` is needed too;
-the distribution's own Node.js keeps it in a separate `npm` package.
+apt also installs what rendering needs: Ruby and a compiler for the native gems,
+Node.js, `npm`, `unzip`, and the libraries Chrome uses. If you used
+`--no-install-recommends`, or installed the binary without apt, install the rest
+yourself, plus `ruby-dev` if you use the distribution's Ruby:
+
+[source,sh]
+----
+# On Debian 12 and Ubuntu 22.04, write libasound2 instead of libasound2t64.
+sudo apt install build-essential unzip libasound2t64 libatk-bridge2.0-0 \
+  libgbm1 libnss3 libxcomposite1 libxdamage1 libxfixes3 libxkbcommon0 libxrandr2
+----
 
 `setup` installs `mermaid-cli` with `npm install -g`. On Linux the global npm
 directory usually belongs to root, so point npm at one you own first:
@@ -96,12 +127,13 @@ snowball doctor
 asciidoctor gem set, `mermaid-cli`, and Puppeteer's Chrome.
 
 It does not install the base environment. `ruby`, `gem`, `node`, and `npm`
-must already be on your `PATH`. OS-level libraries Chrome needs are also the
-environment's job. If one of those prerequisites is missing, `setup` fails
-fast naming it; `doctor` reports the full state of the toolchain.
+must already be on your `PATH`; if one is missing, `setup` stops and names it.
+Neither `setup` nor `doctor` checks for `unzip` or the libraries Chrome needs.
+When one of those is missing, the test diagram snowball renders before a build
+fails.
 
-snowball installs its own toolchain into its user cache, not system
-directories, so it does not need `sudo`.
+Bundler and the gems go into snowball's own cache. `mermaid-cli` goes into npm's
+global directory, and Chrome into Puppeteer's cache (`~/.cache/puppeteer`).
 
 == Initialize a repo
 

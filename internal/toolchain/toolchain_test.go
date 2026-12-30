@@ -284,24 +284,57 @@ func TestDoctorReportsUnusableGems(t *testing.T) {
 	}
 }
 
+// TestDoctorWarnsAboutOldNode: an old Node.js still renders, and Doctor gates
+// every build, so it must never turn ok false.
+func TestDoctorWarnsAboutOldNode(t *testing.T) {
+	for version, warn := range map[string]bool{
+		"v18.19.1":   true,
+		"v22.12.0":   true,
+		"v22.13.0":   false,
+		"v24.0.0":    false,
+		"node 1.0.0": false,
+		"?":          false,
+	} {
+		t.Run(version, func(t *testing.T) {
+			bin := isolatedPath(t)
+			for _, tool := range Required {
+				shimBin(t, bin, tool.Bin, "echo '"+version+"'")
+			}
+			reports, ok := Doctor()
+			if !ok {
+				t.Error("Doctor reported not ok; an old Node.js is only a warning")
+			}
+			for _, r := range reports {
+				if want := warn && r.Tool.Bin == "node"; (r.Warning != "") != want {
+					t.Errorf("%s warning = %q, want one: %v", r.Tool.Name, r.Warning, want)
+				}
+			}
+		})
+	}
+}
+
 func TestPrintReport(t *testing.T) {
 	reports := []Report{
 		{Tool: Tool{Name: "Ruby", Bin: "ruby", Hint: "brew install ruby"}, Found: true, Version: "ruby 3.4.1"},
 		{Tool: Tool{Name: "mermaid-cli", Bin: "mmdc", Hint: "run snowball setup"}, Found: false},
+		{Tool: Tool{Name: "Node.js", Bin: "node"}, Found: true, Version: "v18.19.1", Warning: "too old"},
 	}
 	var buf bytes.Buffer
 	PrintReport(&buf, reports)
 	out := buf.String()
 
 	lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
-	if len(lines) != 2 {
-		t.Fatalf("printed %d lines, want 2:\n%s", len(lines), out)
+	if len(lines) != 3 {
+		t.Fatalf("printed %d lines, want 3:\n%s", len(lines), out)
 	}
 	if !strings.Contains(lines[0], "ok") || !strings.Contains(lines[0], "Ruby") || !strings.Contains(lines[0], "ruby 3.4.1") {
 		t.Errorf("found line = %q, want ok/name/version", lines[0])
 	}
 	if !strings.Contains(lines[1], "MISS") || !strings.Contains(lines[1], "run snowball setup") {
 		t.Errorf("missing line = %q, want MISS and the install hint", lines[1])
+	}
+	if want := "  WARN Node.js      v18.19.1 — too old"; lines[2] != want {
+		t.Errorf("warning line = %q, want %q", lines[2], want)
 	}
 }
 

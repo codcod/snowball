@@ -109,9 +109,13 @@ Debian and Ubuntu release. Cloudsmith signs and serves the apt index.
 
 ## Re-running a release
 
-The workflow can be re-run for an **existing** tag via *Actions → release → Run workflow*.
+The workflow can be re-run for the **newest** tag via *Actions → release → Run workflow*.
 Use `workflow_dispatch` and pass the tag name. This is useful after fixing a missing or
 expired secret.
+
+Do not re-run an older tag. A re-run repeats the whole release, so it puts the Homebrew
+formula back to that older version. To push only an older release's `.deb` packages, use the
+commands in [Debian/Ubuntu packages](#debianubuntu-packages-cloudsmith).
 
 `.goreleaser.yaml`'s `mode: replace` **plus** `replace_existing_artifacts: true` lets a
 re-run overwrite already-published artifacts instead of failing with `422 already_exists`.

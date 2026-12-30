@@ -8,6 +8,22 @@ While the version is below `1.0.0`, breaking changes may land in a minor release
 
 ## [Unreleased]
 
+### Changed
+
+- `apt install snowball` now also brings in `npm`, `unzip` and the libraries Chrome needs
+  (as recommended packages), so rendering works on a minimal Debian or Ubuntu system.
+- `snowball doctor` warns when Node.js is older than 22.13, the oldest version mermaid-cli
+  supports. It is only a warning: builds still run.
+
+### Fixed
+
+- `doctor`'s and `setup`'s install hints assumed Homebrew; they now cover Debian and Ubuntu
+  too. The error for a failed mermaid-cli install pointed at a README section that no
+  longer exists.
+- The user manual said `setup` puts the whole toolchain into snowball's own cache, and that
+  it checks for the libraries Chrome needs. It does neither.
+- The README's `brew trust` command named the wrong formula.
+
 ## [0.4.2] - 2026-12-30
 
 ### Added
