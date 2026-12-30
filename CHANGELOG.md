@@ -8,6 +8,11 @@ While the version is below `1.0.0`, breaking changes may land in a minor release
 
 ## [Unreleased]
 
+### Added
+
+- `.deb` packages for Debian and Ubuntu (amd64 and arm64), attached to each release and
+  installable with `apt` from the Cloudsmith repository `codcod/snowball`.
+
 ## [0.4.1] - 2026-12-29
 
 ### Fixed

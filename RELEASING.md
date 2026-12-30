@@ -1,9 +1,10 @@
 # Releasing snowball
 
 `snowball` is distributed as cross-compiled static binaries via
-[goreleaser](https://goreleaser.com). Each tag also publishes a GitHub release and updates
+[goreleaser](https://goreleaser.com). Each tag also publishes a GitHub release, updates
 the Homebrew formula in a separate tap repo (`github.com/codcod/homebrew-tap` →
-`brew install codcod/tap/snowball`).
+`brew install codcod/tap/snowball`), and pushes `.deb` packages to the Cloudsmith apt
+repository `codcod/snowball`.
 
 > This process is the same shape as [pickle](https://github.com/codcod/pickle)'s and
 > morty/summer's `RELEASING.md` — snowball's own carries more operational detail because it
@@ -61,6 +62,8 @@ For `linux`/`darwin`/`windows` × `amd64`/`arm64`:
 - an updated **Homebrew formula** committed to the tap. The formula declares `ruby` and
   `node` as dependencies. Its caveat tells the user to run `snowball setup` once to install
   the pinned gems, mermaid-cli and Chrome;
+- `snowball_X.Y.Z_amd64.deb` and `snowball_X.Y.Z_arm64.deb` on the release, also pushed to
+  the Cloudsmith apt repository (see [Debian/Ubuntu packages](#debianubuntu-packages-cloudsmith));
 - once that release run **succeeds**, [`docs-release.yml`](.github/workflows/docs-release.yml)
   runs next. It builds the AsciiDoc user manual with snowball itself and attaches the
   PDF/EPUB to the same release. It soft-fails, so a broken manual never unpublishes or
@@ -70,6 +73,39 @@ For `linux`/`darwin`/`windows` × `amd64`/`arm64`:
 
 Before publishing anything, goreleaser runs `go mod tidy` and `go test ./...` as pre-hooks. A
 failing test aborts the release before a single artifact is uploaded.
+
+## Debian/Ubuntu packages (Cloudsmith)
+
+goreleaser's `nfpms` section builds the two `.deb` files. The last step of the release
+workflow, *Publish .deb to Cloudsmith*, pushes them to `codcod/snowball`, distribution
+`any-distro/any-version`: the binary is static, so one package per architecture serves every
+Debian and Ubuntu release. Cloudsmith signs and serves the apt index.
+
+- **Soft-fail.** The step never fails the release. When the API key is missing, the tag is a
+  prerelease (contains `-`), there is no `dist/*.deb`, or the CLI install fails, it pushes
+  nothing and leaves a warning, *No .deb published to Cloudsmith for vX.Y.Z*, on the run and
+  in its summary. When a push fails or takes over 5 minutes, it still tries the other package,
+  then warns *Cloudsmith publish incomplete for vX.Y.Z* and names what failed.
+- **Prereleases are skipped on purpose.** There is one channel, so anything pushed to it
+  reaches every `apt upgrade`.
+- **Pushing again, newest release.** Fix the cause, then
+  [re-run the workflow](#re-running-a-release) for the tag. `--republish` replaces a version
+  that is already there.
+- **Pushing again, older release.** Do not re-run the workflow: it repeats the whole release,
+  which puts the Homebrew formula back to that older version. Push the packages by hand, with
+  the CLI installed (`pipx install cloudsmith-cli==1.30.0`, the version the workflow pins) and
+  `CLOUDSMITH_API_KEY` exported:
+
+  ```sh
+  D=$(mktemp -d)
+  gh release download vX.Y.Z -R codcod/snowball -p '*.deb' -D "$D"
+  for f in "$D"/*.deb; do
+    cloudsmith push deb codcod/snowball/any-distro/any-version "$f" --republish
+  done
+  ```
+
+  Only do this for a final release: a prerelease's packages would reach every `apt upgrade`.
+  Releases from before the packages were added have no `.deb` to download.
 
 ## Re-running a release
 
@@ -144,6 +180,10 @@ just build && just test && just lint
   `repo` scope on `codcod/homebrew-tap`. Confirmed working; every release through `v0.3.0`
   published its formula with it. An expired token is the most likely cause of a release that
   builds fine but never reaches the tap.
+- **`CLOUDSMITH_API_KEY`** — a repository secret on `codcod/snowball`: a Cloudsmith API key,
+  set with `gh secret set CLOUDSMITH_API_KEY -R codcod/snowball`. Prefer a service account
+  with write access to the `codcod/snowball` repository only, so a leak reaches nothing else.
+  Without it the release succeeds and only the apt push is skipped.
 - **`GITHUB_TOKEN`** — provided automatically by Actions; the workflow grants it
   `contents: write` to create the release and upload assets.
 
