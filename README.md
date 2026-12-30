@@ -7,19 +7,19 @@ EPUB using the native asciidoctor toolchain.
 
 ```sh
 brew tap codcod/tap
-brew trust --formula codcod/tap/morty
+brew trust --formula codcod/tap/snowball
 brew install codcod/tap/snowball
 ```
 
-On Debian or Ubuntu, with `apt`:
+On Debian or Ubuntu, with `apt` (on Ubuntu 22.04, add a newer Node.js first, as the
+[user manual](docs/user-manual/introduction.adoc#install) explains):
 
 ```sh
 curl -1sLf 'https://dl.cloudsmith.io/public/codcod/snowball/setup.deb.sh' | sudo -E bash
 sudo apt install snowball
 ```
 
-Rendering also needs Node.js 22 or later, which many releases do not ship. See the
-[user manual](docs/user-manual/introduction.adoc#install).
+apt also installs Ruby, Node.js and the other packages rendering needs.
 
 ## Initialize
 

@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/codcod/snowball/assets"
@@ -36,13 +37,17 @@ type Tool struct {
 	Provider    Provider // who installs it — the environment or setup itself
 }
 
+// minNode is the oldest Node.js mermaid-cli supports (its package.json
+// `engines`). setup installs mermaid-cli's latest version, so this follows it.
+const minNode = "22.13"
+
 var (
-	toolRuby    = Tool{"Ruby", "ruby", []string{"--version"}, "install ruby >= 3 (brew install ruby)", Environment}
+	toolRuby    = Tool{"Ruby", "ruby", []string{"--version"}, "install ruby >= 3 (brew install ruby, or apt install ruby-dev)", Environment}
 	toolBundler = Tool{"Bundler", "bundle", []string{"--version"}, "`snowball setup`", Snowball}
-	toolNode    = Tool{"Node.js", "node", []string{"--version"}, "install node >= 22 (brew install node)", Environment}
+	toolNode    = Tool{"Node.js", "node", []string{"--version"}, "install node >= " + minNode + " (brew install node, or see the user manual for Debian/Ubuntu)", Environment}
 	toolMermaid = Tool{"mermaid-cli", "mmdc", []string{"--version"}, "`snowball setup` (npm i -g @mermaid-js/mermaid-cli)", Snowball}
-	toolGem     = Tool{"RubyGems", "gem", []string{"--version"}, "ships with ruby (install ruby >= 3, brew install ruby)", Environment}
-	toolNpm     = Tool{"npm", "npm", []string{"--version"}, "ships with node (install node >= 22, brew install node)", Environment}
+	toolGem     = Tool{"RubyGems", "gem", []string{"--version"}, "ships with ruby >= 3 (brew install ruby, or apt install ruby-dev)", Environment}
+	toolNpm     = Tool{"npm", "npm", []string{"--version"}, "comes with Homebrew's node (brew install node); apt install npm on Debian/Ubuntu", Environment}
 )
 
 // Required is the toolchain snowball needs on PATH to render. It decides
@@ -65,6 +70,7 @@ type Report struct {
 	Tool    Tool
 	Found   bool
 	Version string
+	Warning string // a found tool that may still cause trouble; never fails Doctor
 }
 
 // Doctor probes every required tool. Returns the reports and whether all passed.
@@ -75,6 +81,9 @@ func Doctor() (reports []Report, ok bool) {
 		if path, err := LookPath(t.Bin); err == nil {
 			r.Found = true
 			r.Version = probeVersion(path, t.VersionArgs)
+			if t.Bin == "node" {
+				r.Warning = nodeWarning(r.Version)
+			}
 		} else {
 			ok = false
 		}
@@ -85,6 +94,21 @@ func Doctor() (reports []Report, ok bool) {
 		reports = append(reports, Report{Tool: toolGems})
 	}
 	return reports, ok
+}
+
+// nodeWarning says so when version is older than minNode. It is only a warning
+// because older versions still render today, and Doctor gates every build. A
+// version it cannot parse gives no warning.
+func nodeWarning(version string) string {
+	have, want := make([]int, 2), make([]int, 2)
+	if _, err := fmt.Sscanf(version, "v%d.%d", &have[0], &have[1]); err != nil {
+		return ""
+	}
+	_, _ = fmt.Sscanf(minNode, "%d.%d", &want[0], &want[1])
+	if slices.Compare(have, want) >= 0 {
+		return ""
+	}
+	return "mermaid-cli supports " + minNode + " or later"
 }
 
 // gemsUsable reports whether snowball's gem set loads under the current Ruby;
@@ -112,10 +136,13 @@ func gemsUsable() bool {
 // PrintReport writes a human-readable doctor summary to w.
 func PrintReport(w io.Writer, reports []Report) {
 	for _, r := range reports {
-		if r.Found {
-			fmt.Fprintf(w, "  ok   %-12s %s\n", r.Tool.Name, r.Version)
-		} else {
+		switch {
+		case !r.Found:
 			fmt.Fprintf(w, "  MISS %-12s — %s\n", r.Tool.Name, r.Tool.Hint)
+		case r.Warning != "":
+			fmt.Fprintf(w, "  WARN %-12s %s — %s\n", r.Tool.Name, r.Version, r.Warning)
+		default:
+			fmt.Fprintf(w, "  ok   %-12s %s\n", r.Tool.Name, r.Version)
 		}
 	}
 }
@@ -146,8 +173,8 @@ func cacheDir() (string, error) {
 }
 
 // GemDir is the gem home snowball owns end to end: bundler (when vendored) and
-// the pinned gem set both install here via GEM_HOME, so `setup` never writes
-// outside its own cache and never needs sudo.
+// the pinned gem set both install here via GEM_HOME, so installing them never
+// writes outside snowball's cache and never needs sudo.
 func GemDir() (string, error) {
 	dir, err := cacheDir()
 	if err != nil {
@@ -254,8 +281,8 @@ func Setup() error {
 	fmt.Println("snowball: installing mermaid-cli")
 	if err := run(dir, "npm", "install", "-g", "@mermaid-js/mermaid-cli"); err != nil {
 		return fmt.Errorf("npm install mermaid-cli: mermaid-cli failed to install — check your "+
-			"network/proxy and CA trust configuration (OS-level, see README § Toolchain "+
-			"boundary), then `snowball doctor`: %w", err)
+			"network/proxy, CA trust configuration and npm's global directory (see Install in "+
+			"the user manual), then `snowball doctor`: %w", err)
 	}
 	fmt.Println("snowball: setup complete — run `snowball doctor` to verify")
 	return nil
