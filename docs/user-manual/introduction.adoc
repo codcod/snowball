@@ -56,19 +56,14 @@ Install the binary with Homebrew:
 brew install codcod/tap/snowball
 ----
 
-On Debian or Ubuntu, check your distribution's Node.js first. `mermaid-cli`
-supports version 22.13 or later, and yours may be older:
-
-* Node.js 18 and 20 (Ubuntu 24.04, Debian 12 and 13) work today, but
-  `snowball doctor` warns about them.
-* Node.js 12 (Ubuntu 22.04) is too old.
-
-For a supported version, add the
-https://github.com/nodesource/distributions[NodeSource] apt repository *before*
-you install snowball. apt then takes Node.js from there. If Node.js or snowball is
-already installed, also run `sudo apt install nodejs`. On Ubuntu 22.04 that can
-fail with `trying to overwrite`; if it does, remove the distribution's Node.js
-headers and try again:
+On Debian or Ubuntu, start with Node.js, unless you already manage it yourself,
+for example with nvm. snowball needs `npm` and Node.js 22.13 or later, the oldest
+version `mermaid-cli` supports. Add the
+https://github.com/nodesource/distributions[NodeSource] apt repository for
+Node.js 22 or later *before* you install snowball. apt then takes Node.js from
+there, and `npm` comes with it. If Node.js or snowball is already installed, also
+run `sudo apt install nodejs`. On Ubuntu 22.04 that can fail with `trying to
+overwrite`; if it does, remove the distribution's Node.js headers and try again:
 
 [source,sh]
 ----
@@ -76,8 +71,16 @@ sudo apt remove libnode-dev
 sudo apt install nodejs
 ----
 
+You can use your distribution's own Node.js instead, with `sudo apt install npm`,
+but that brings in several hundred packages. The version may also be older than
+`mermaid-cli` supports:
+
+* Node.js 18 and 20 (Ubuntu 24.04, Debian 12 and 13) work today, but
+  `snowball doctor` warns about them.
+* Node.js 12 (Ubuntu 22.04) is too old, so use NodeSource there.
+
 If your system has pending updates, run `sudo apt upgrade` now; otherwise apt may
-skip some of the packages snowball recommends. If you manage Ruby and Node.js
+skip some of the packages snowball recommends. If you manage Ruby or Node.js
 yourself, for example with rbenv or nvm, add `--no-install-recommends` to the
 `apt install` command below to keep apt's copies out.
 
@@ -92,7 +95,8 @@ sudo apt install snowball
 ----
 
 apt also installs what rendering needs: Ruby and a compiler for the native gems,
-Node.js, `npm`, `unzip`, and the libraries Chrome uses. If you used
+Node.js 22 or later if a repository has it, `unzip`, and the libraries Chrome
+uses. It does not install `npm` separately. If you used
 `--no-install-recommends`, or installed the binary without apt, install the rest
 yourself, plus `ruby-dev` if you use the distribution's Ruby:
 

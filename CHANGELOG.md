@@ -8,6 +8,13 @@ While the version is below `1.0.0`, breaking changes may land in a minor release
 
 ## [Unreleased]
 
+### Changed
+
+- `apt install snowball` no longer brings in the distribution's `npm`, which pulled in several
+  hundred packages. Install Node.js 22 with npm first, as the user manual explains. To remove
+  the packages 0.4.3 brought in, first install Node.js from NodeSource, unless you already use
+  another one, for example from nvm. Then run `sudo apt remove npm` and `sudo apt autoremove`.
+
 ## [0.4.3] - 2026-12-30
 
 ### Changed

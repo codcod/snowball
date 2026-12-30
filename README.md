@@ -11,15 +11,15 @@ brew trust --formula codcod/tap/snowball
 brew install codcod/tap/snowball
 ```
 
-On Debian or Ubuntu, with `apt` (on Ubuntu 22.04, add a newer Node.js first, as the
-[user manual](docs/user-manual/introduction.adoc#install) explains):
+On Debian or Ubuntu, add Node.js 22 with npm first, as the
+[user manual](docs/user-manual/introduction.adoc#install) explains. Then, with `apt`:
 
 ```sh
 curl -1sLf 'https://dl.cloudsmith.io/public/codcod/snowball/setup.deb.sh' | sudo -E bash
 sudo apt install snowball
 ```
 
-apt also installs Ruby, Node.js and the other packages rendering needs.
+apt also installs Ruby and the other packages rendering needs, but not npm.
 
 ## Initialize
 
